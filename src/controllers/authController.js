@@ -110,7 +110,6 @@ export const requestResetEmail = async (req, res) => {
     process.env.JWT_SECRET,
     { expiresIn: "15m" },
   );
-  console.log("resetToken", resetToken);
   const frontendURL = `${process.env.FRONTEND_URL}?token=${resetToken}`;
 
   await sendEmail({
