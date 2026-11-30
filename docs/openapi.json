@@ -14,7 +14,7 @@
   "tags": [
     {
       "name": "auth",
-      "description": "User registration, login, logout, and session refresh with cookies."
+      "description": "User registration, login, logout, session refresh with cookies, and password reset by email."
     },
     {
       "name": "students",
@@ -27,7 +27,7 @@
         "tags": ["auth"],
         "operationId": "registerUser",
         "summary": "Register a user",
-        "description": "Creates a user, creates a session, and sets the session cookies. Returns the new user. The app stores a bcrypt hash of the password and does not return it. If you do not send `username`, the app sets it to `email`.",
+        "description": "Creates a user, creates a session, and sets the session cookies. Returns the new user. The app stores a bcrypt hash of the password and does not return it. The request body does not accept `username`. The app sets `username` to `email`.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -264,6 +264,121 @@
                       "message": "Session token expired"
                     }
                   }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/auth/request-reset-email": {
+      "post": {
+        "tags": ["auth"],
+        "operationId": "requestResetEmail",
+        "summary": "Request a password reset email",
+        "description": "If a user has this email, creates a reset token and sends an email with the link `<FRONTEND_URL>?token=<token>`. The token is a JWT signed with `JWT_SECRET` and is valid for 15 minutes. The app sends the email over SMTP with the `SMTP_*` settings.\n\nThe response is the same if no user has this email, so the client cannot find out if an account exists.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "description": "`express.json()` parses the body and returns `500` for malformed JSON.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestResetEmailBody"
+              },
+              "example": {
+                "email": "olfa@example.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The email is sent, or no user has this email.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Email sent!"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "tags": ["auth"],
+        "operationId": "resetPassword",
+        "summary": "Reset the password",
+        "description": "Checks the reset token from `POST /auth/request-reset-email`. Stores a bcrypt hash of the new password and deletes all sessions of the user. The response does not clear the session cookies.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "description": "`express.json()` parses the body and returns `500` for malformed JSON.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordBody"
+              },
+              "example": {
+                "password": "newSecret123",
+                "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The password is changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Password reset success!"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "The token is not valid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "message": "Bad token"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No user has the ID and email from the token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "message": "No user"
                 }
               }
             }
@@ -957,6 +1072,43 @@
           "messages": {
             "type": "string",
             "description": "The key is `messages`, not `message`."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RequestResetEmailBody": {
+        "type": "object",
+        "required": ["email"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResetPasswordBody": {
+        "type": "object",
+        "required": ["password", "token"],
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 30
+          },
+          "token": {
+            "type": "string",
+            "description": "The reset token from the link in the email."
+          }
+        },
+        "additionalProperties": false
+      },
+      "MessageResponse": {
+        "type": "object",
+        "required": ["message"],
+        "properties": {
+          "message": {
+            "type": "string"
           }
         },
         "additionalProperties": false
