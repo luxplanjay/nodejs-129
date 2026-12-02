@@ -1,4 +1,5 @@
 import multer from "multer";
+import createHttpError from "http-errors";
 
 export const upload = multer({
   storage: multer.memoryStorage(),
@@ -7,7 +8,9 @@ export const upload = multer({
   },
   fileFilter(req, file, callback) {
     if (!file.mimetype || !file.mimetype.startsWith("image/")) {
-      return callback(new Erorr("Bad file type, only images allowed!"));
+      return callback(
+        createHttpError(400, "Bad file type, only images allowed!"),
+      );
     }
     callback(null, true);
   },

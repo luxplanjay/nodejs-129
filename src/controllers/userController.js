@@ -1,8 +1,13 @@
+import createHttpError from "http-errors";
 import { User } from "../models/user.js";
 import { saveFileToCloudinary } from "../utils/saveFileToCloudinary.js";
 
 export const updateAvatar = async (req, res) => {
   const { file, user } = req;
+
+  if (!file) {
+    throw createHttpError(400, "No file uploaded");
+  }
   const result = await saveFileToCloudinary(file.buffer, user._id);
 
   const updatedUser = await User.findOneAndUpdate(
