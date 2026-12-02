@@ -11,6 +11,7 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { notFoundHandler } from "./middleware/notFoundHandler.js";
 import studentsRoutes from "./routes/studentsRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
 
 const spec = JSON.parse(
   await readFile(new URL("../docs/openapi.json", import.meta.url), "utf8"),
@@ -34,6 +35,7 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(spec));
 
 app.use(authRoutes);
 app.use(studentsRoutes);
+app.use(userRoutes);
 
 app.use(notFoundHandler);
 // celebrate error handler
