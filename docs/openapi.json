@@ -3,7 +3,7 @@
   "info": {
     "title": "nodejs-129",
     "version": "1.0.0",
-    "description": "Express REST API for students. The app stores data in MongoDB with Mongoose.\n\nThe app validates requests with celebrate and Joi. A request that fails validation returns `400`.\n\nThe app uses cookie sessions. `POST /auth/register`, `POST /auth/login`, and `POST /auth/refresh` set three cookies: `accessToken` (15 minutes), `refreshToken` (24 hours), and `sessionId` (24 hours). All cookies are `HttpOnly`, `Secure`, and `SameSite=None`. All `/students` endpoints require the `accessToken` and `sessionId` cookies. Each user sees and changes only the students that the user created. When the access token expires, call `POST /auth/refresh`.\n\nAny method and path that the app does not define returns `404` with the body `{ \"msg\": \"Route not found!\" }`. Exception: the authentication middleware runs for each path that starts with `/students`, so an unknown path such as `/students/a/b` without valid cookies returns `401`."
+    "description": "Express REST API for students. The app stores data in MongoDB with Mongoose.\n\nThe app validates requests with celebrate and Joi. A request that fails validation returns `400`.\n\nThe app uses cookie sessions. `POST /auth/register`, `POST /auth/login`, and `POST /auth/refresh` set three cookies: `accessToken` (15 minutes), `refreshToken` (24 hours), and `sessionId` (24 hours). All cookies are `HttpOnly`, `Secure`, and `SameSite=None`. All `/students` endpoints and `PATCH /users/me/avatar` require the `accessToken` and `sessionId` cookies. Each user sees and changes only the students that the user created. When the access token expires, call `POST /auth/refresh`.\n\nAny method and path that the app does not define returns `404` with the body `{ \"msg\": \"Route not found!\" }`. Exception: the authentication middleware runs for each path that starts with `/students`, so an unknown path such as `/students/a/b` without valid cookies returns `401`."
   },
   "servers": [
     {
@@ -19,6 +19,10 @@
     {
       "name": "students",
       "description": "Student resources stored in MongoDB."
+    },
+    {
+      "name": "users",
+      "description": "The profile of the current user: avatar upload to Cloudinary."
     }
   ],
   "paths": {
@@ -748,6 +752,90 @@
           }
         }
       }
+    },
+    "/users/me/avatar": {
+      "patch": {
+        "tags": ["users"],
+        "operationId": "updateAvatar",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Upload the avatar of the current user",
+        "description": "`multer` keeps the file in memory. The app uploads it to Cloudinary in the folder `school-app/avatars` with the public ID `avatar_<userId>`, so a new upload replaces the old avatar. Cloudinary crops the image to 500 × 500. The app saves the Cloudinary URL in the `avatar` field of the user.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["photo"],
+                "properties": {
+                  "photo": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "An image file: the MIME type must start with `image/`. The maximum size is 3 MB."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The avatar is uploaded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarResponse"
+                },
+                "example": {
+                  "url": "https://res.cloudinary.com/demo/image/upload/v1/school-app/avatars/avatar_64b000000000000000000001.jpg"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request has no `photo` file, or the file is not an image.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "noFile": {
+                    "value": {
+                      "message": "No file uploaded"
+                    }
+                  },
+                  "notImage": {
+                    "value": {
+                      "message": "Bad file type, only images allowed!"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "description": "An error that is not an `http-errors` error. This includes the `multer` errors: a file larger than 3 MB (`LIMIT_FILE_SIZE`) and a file in a field other than `photo` (`LIMIT_UNEXPECTED_FILE`). It also includes Cloudinary upload errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "message": "Oops something went wrong!"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1005,7 +1093,14 @@
       },
       "User": {
         "type": "object",
-        "required": ["_id", "username", "email", "createdAt", "updatedAt"],
+        "required": [
+          "_id",
+          "username",
+          "email",
+          "avatar",
+          "createdAt",
+          "updatedAt"
+        ],
         "description": "A user. The app does not return the password hash.",
         "properties": {
           "_id": {
@@ -1019,6 +1114,12 @@
           "email": {
             "type": "string",
             "format": "email"
+          },
+          "avatar": {
+            "type": "string",
+            "format": "uri",
+            "default": "https://ac.goit.global/fullstack/react/default-avatar.jpg",
+            "description": "The avatar URL. `PATCH /users/me/avatar` sets it to the Cloudinary URL."
           },
           "createdAt": {
             "type": "string",
@@ -1099,6 +1200,18 @@
           "token": {
             "type": "string",
             "description": "The reset token from the link in the email."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AvatarResponse": {
+        "type": "object",
+        "required": ["url"],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The Cloudinary URL of the avatar (`secure_url`)."
           }
         },
         "additionalProperties": false
